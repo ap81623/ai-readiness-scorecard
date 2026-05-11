@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Readiness Scorecard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body { font-family: 'Proxima Nova', proxima-nova, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+    .checkbox-label { display: flex; align-items: flex-start; cursor: pointer; padding: 1rem; border: 1px solid #e5e7eb; border-radius: 0.5rem; margin-bottom: 0.75rem; transition: all 0.2s; }
+    .checkbox-label:hover { border-color: #114232; background-color: #f8fafc; }
+    .checkbox-input { margin-top: 0.25rem; margin-right: 1rem; width: 1.25rem; height: 1.25rem; accent-color: #114232; cursor: pointer; border-radius: 4px; }
+    .radio-input { margin-top: 0.25rem; margin-right: 1rem; width: 1.25rem; height: 1.25rem; accent-color: #114232; cursor: pointer; }
+    .checkbox-label.selected { border-color: #114232; background-color: #e7edea; }
+    @media print {
+      body { background: white !important; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .print-exact { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .page-break { page-break-inside: avoid; break-inside: avoid; }
+      .shadow-sm, .shadow { box-shadow: none !important; border: 1px solid #e5e7eb !important; }
+    }
+  </style>
+</head>
+<body class="bg-white text-gray-900 h-screen">
+  <!-- Version 4.0 | Refined Advisory Tone for Small Non-Profits -->
+  <div id="root" class="h-full"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    const LEVERS = [
+      {
+        id: "security",
+        name: "Security and Privacy",
+        subheading: "Trust is hard to earn and easy to lose. AI introduces new vectors for data leakage and privacy breaches. These questions assess how safely your organization can operate.",
+        priorityLow: 1, 
+        priorityHigh: 6, 
+        questions: [
+          {
+            text: "Q1. How does your organization currently handle data privacy and security guidelines regarding third-party AI tools (like ChatGPT)?",
+            type: "single",
+            options: [
+              "We don't have any guidelines or policies in place yet",
+              "We have verbal agreements or informal guidelines, but nothing documented",
+              "We have a documented policy, but it's rarely reviewed or actively enforced",
+              "We have strict, actively enforced policies and conduct regular privacy training"
+            ]
+          },
+          {
+            text: "Q2. What level of sensitive data (PII, PHI, financial records) is currently exposed to or processed by AI systems, even informally by staff?",
+            type: "single",
+            options: [
+              "We don't know — staff might be pasting sensitive data into public AI tools",
+              "We suspect some sensitive data is used, but try to discourage it without strict blocks",
+              "We restrict sensitive data usage, but lack technical controls to completely prevent it",
+              "We have strict data classification, technical guardrails, and enterprise agreements ensuring data is safe"
+            ]
+          },
+          {
+            text: "Q3. If your organization suffered an AI-related data breach or privacy incident tomorrow, what is your response plan?",
+            type: "single",
+            options: [
+              "We have no specific or general plan for data breaches",
+              "We have a general IT response plan, but it hasn't been adapted for AI risks",
+              "We have an AI-specific incident plan, but it hasn't been thoroughly tested",
+              "We have a fully documented, regularly tested AI incident response playbook"
+            ]
+          },
+          {
+            text: "Q4. How do you evaluate the security and privacy practices of external vendors offering AI-powered features?",
+            type: "single",
+            options: [
+              "We generally trust the vendor's claims without formal review",
+              "We review their public privacy policies, but don't do deep technical vetting",
+              "We have a standard security questionnaire we ask them to complete",
+              "We conduct rigorous technical audits and require enterprise-grade security commitments"
+            ]
+          }
+        ]
+      },
+      {
+        id: "data",
+        name: "Data Readiness",
+        subheading: "Your data is the fuel. AI is the engine. These questions assess whether your organization's data can actually be used.",
+        priorityLow: 2,
+        priorityHigh: 5,
+        questions: [
+          {
+            text: "Q5. Where does the majority of your organization's critical records (donor data, client records, program outcomes) currently live?",
+            type: "multi", // Only Q5 remains Multi-Select
+            options: [
+              "Primarily in paper files, email inboxes, or on individual computers",
+              "Spreadsheets on a shared drive, but inconsistently organized",
+              "A dedicated database or CRM, though not everyone uses it consistently",
+              "A centralized, cloud-based system that multiple staff can access with consistent structure"
+            ]
+          },
+          {
+            text: "Q6. If you needed to produce a report on your top 25 donors over the past three years, how long would it realistically take?",
+            type: "single",
+            options: [
+              "We couldn't produce it — the data isn't organized that way",
+              "More than a week — it would require manual searching across multiple sources",
+              "One to three days — it's possible but time-consuming",
+              "Under an hour — we have systems and processes for this"
+            ]
+          },
+          {
+            text: "Q7. When a staff member leaves your organization, what typically happens to the data and records they managed?",
+            type: "single",
+            options: [
+              "It's often lost or very difficult to find — it lived in their personal files or memory",
+              "It exists somewhere but takes significant effort to locate and make sense of",
+              "It gets handed off, but the process is inconsistent depending on the person",
+              "It lives in shared, systematically organized systems that anyone can access"
+            ]
+          },
+          {
+            text: "Q8. How would you describe the consistency of your program outcome data across different years?",
+            type: "single",
+            options: [
+              "We track outcomes differently each year depending on who's running the program",
+              "We have some consistency but significant format changes or gaps across years",
+              "Mostly consistent with some variation — comparable but not perfectly uniform",
+              "Highly consistent — same metrics, same format, easy to compare year over year"
+            ]
+          }
+        ]
+      },
+      {
+        id: "leadership",
+        name: "Leadership and Cultural Readiness",
+        subheading: "Adoption fails at the leadership level far more often than at the technical level. These questions assess organizational will and cultural permission.",
+        priorityLow: 5,
+        priorityHigh: 2,
+        questions: [
+          {
+            text: "Q9. In the past six months, has AI been discussed at a leadership team or board meeting?",
+            type: "single",
+            options: [
+              "No — it hasn't come up formally",
+              "It's been mentioned informally but never as an agenda item",
+              "It was discussed once as an interesting topic, but no action was taken",
+              "It was discussed as a strategic priority with specific action items or next steps"
+            ]
+          },
+          {
+            text: "Q10. Does your executive director or top leadership personally use any AI tools in their day-to-day work?",
+            type: "single",
+            options: [
+              "No, and they're skeptical about AI generally",
+              "No, but they're curious and open to learning more",
+              "Occasionally, but not as a regular part of their workflow",
+              "Yes, regularly — and they actively encourage staff to do the same"
+            ]
+          },
+          {
+            text: "Q11. How does your organization typically respond when a staff member wants time to learn or experiment with a new tool?",
+            type: "single",
+            options: [
+              "It's generally discouraged — we don't have the bandwidth",
+              "Staff can explore on their own time, but it isn't organizationally supported",
+              "We're open to it, but there's no formal support or protected time for it",
+              "We actively encourage it and carve out time and resources for exploration"
+            ]
+          },
+          {
+            text: "Q12. If a staff member proposed piloting an AI tool to improve a workflow, what would most likely happen?",
+            type: "single",
+            options: [
+              "It would be deprioritized — we have more pressing concerns right now",
+              "It might get considered, but would face significant skepticism or slow movement",
+              "It would get a fair hearing, though approval might take some time",
+              "It would be seriously evaluated and likely piloted quickly if the case was strong"
+            ]
+          }
+        ]
+      },
+      {
+        id: "training",
+        name: "Training and Personnel Readiness",
+        subheading: "Research on digital transformation consistently shows that most of the investment should go to training and enablement, not technology. These questions assess whether your team is equipped.",
+        priorityLow: 3,
+        priorityHigh: 4,
+        questions: [
+          {
+            text: "Q13. Of your total staff, approximately what percentage have used an AI tool (Claude, ChatGPT, Gemini, or similar) for any work task in the past 30 days?",
+            type: "single",
+            options: [
+              "0–10% — almost no one",
+              "11–30% — a few early adopters",
+              "31–60% — a meaningful portion of the team",
+              "More than 60% — most of the team uses AI tools regularly"
+            ]
+          },
+          {
+            text: "Q14. If you handed your average staff member an active Claude or ChatGPT account today and asked them to complete a real work task with it, how would they likely respond?",
+            type: "single",
+            options: [
+              "They wouldn't know where to start — it would feel overwhelming or confusing",
+              "They'd try, but would get frustrated quickly without direct guidance",
+              "They'd manage with some trial and error, but wouldn't be very efficient",
+              "They'd be reasonably comfortable and productive without needing hand-holding"
+            ]
+          },
+          {
+            text: "Q15. Has your organization provided any formal AI training, guidelines, or structured learning time to staff — outside of this workshop series?",
+            type: "single",
+            options: [
+              "No — this series is the only AI exposure most of our staff have had",
+              "We've shared some articles or resources informally, but nothing structured",
+              "We've done one or two informal demonstrations or team conversations",
+              "We have structured training or clear organizational guidelines in place"
+            ]
+          },
+          {
+            text: "Q16. When a staff member discovers a useful tool or workflow, how does that knowledge typically spread across the team?",
+            type: "single",
+            options: [
+              "It doesn't, reliably — it depends on informal relationships and who knows who",
+              "It spreads informally and inconsistently, mostly through word of mouth",
+              "It comes up occasionally in team meetings, but there's no structured process",
+              "We have a regular practice of sharing tools, workflows, and wins across the team"
+            ]
+          }
+        ]
+      },
+      {
+        id: "budget",
+        name: "Budget Readiness",
+        subheading: "The most honest conversation most organizations never have. These questions assess whether AI is a budgeted priority or an afterthought.",
+        priorityLow: 4,
+        priorityHigh: 3,
+        questions: [
+          {
+            text: "Q17. Does your current annual budget include any allocated amount — however small — for AI tools or digital transformation?",
+            type: "single",
+            options: [
+              "No, and we haven't formally discussed adding one",
+              "No, but it's something we're considering for the next budget cycle",
+              "There's an informal understanding that we can spend on it, but no formal line item",
+              "Yes — there is a specific budget line item allocated for AI tools or digital investment"
+            ]
+          },
+          {
+            text: "Q18. What does your organization currently spend monthly on AI tools across all staff?",
+            type: "single",
+            options: [
+              "$0 — we are not paying for any AI tools",
+              "Under $50/month — one or two individual subscriptions",
+              "$50–$200/month — a few users with paid access",
+              "Over $200/month — meaningful investment across multiple staff members"
+            ]
+          },
+          {
+            text: "Q19. If a staff member made a clear ROI case for a $500/month AI investment that could save significant staff time, how likely is leadership to approve it?",
+            type: "single",
+            options: [
+              "Very unlikely — our budget is too constrained and the bar would need to be extraordinary",
+              "Possible, but it would take significant time and organizational will to move forward",
+              "Likely with a strong enough case — we're open to smart investments",
+              "Very likely — we actively look for tools that demonstrably save time and improve outcomes"
+            ]
+          },
+          {
+            text: "Q20. How does your organization typically approach decisions about new technology investments?",
+            type: "single",
+            options: [
+              "Reactively — we upgrade or invest when something breaks or becomes urgent",
+              "We consider tools when they come up, but there's no structured evaluation process",
+              "We evaluate tools periodically as part of an informal review process",
+              "We have a deliberate, structured process for evaluating and budgeting for technology"
+            ]
+          }
+        ]
+      },
+      {
+        id: "strategy",
+        name: "Strategic Alignment",
+        subheading: "AI should serve your strategy, not become it. These questions assess whether your organization can connect mission priorities to specific AI applications.",
+        priorityLow: 6,
+        priorityHigh: 1,
+        questions: [
+          {
+            text: "Q21. Can you name a specific organizational goal right now where AI could directly reduce staff time or improve outcomes?",
+            type: "single",
+            options: [
+              "No — I can't identify a clear connection between AI and our current priorities",
+              "Maybe, but nothing specific comes to mind immediately",
+              "Yes — I have a general idea, but it isn't clearly defined yet",
+              "Yes — I can immediately name a specific goal and a specific AI use case to support it"
+            ]
+          },
+          {
+            text: "Q22. How well do your current technology tools support your most mission-critical workflows?",
+            type: "single",
+            options: [
+              "Poorly — staff spend significant time on manual workarounds",
+              "Somewhat — there are useful tools in place, but major gaps remain",
+              "Reasonably well — we have decent coverage with some friction points",
+              "Very well — our technology is well-matched to our core workflows"
+            ]
+          },
+          {
+            text: "Q23. Does your organization have a documented or discussed multi-year plan that includes technology or operational priorities?",
+            type: "single",
+            options: [
+              "No — we operate year to year without a formal technology or operational strategy",
+              "We have informal discussions but nothing documented or agreed upon",
+              "We have some planning documents, but technology isn't a primary focus",
+              "We have a documented strategy that includes technology and operational priorities"
+            ]
+          },
+          {
+            text: "Q24. How would your leadership team or board describe AI's relevance to your organization's mission?",
+            type: "single",
+            options: [
+              "Not very relevant — our work is people-focused and doesn't require much technology",
+              "Potentially relevant, but not a current organizational priority",
+              "Relevant and worth exploring, though we haven't formally connected it to strategy",
+              "Directly relevant — we can clearly see how AI could help us achieve our mission faster"
+            ]
+          }
+        ]
+      }
+    ];
+
+    const ACTION_TEXTS = {
+      "Security and Privacy": {
+        low: {
+          intent: "build a strong initial culture of data safety to protect your organization's sensitive information",
+          bullets: [
+            "Put together a simple, one-page guideline outlining what types of information (like donor details or client records) shouldn't be shared with public AI tools.",
+            "Host a brief, casual team huddle to naturally introduce these guidelines so everyone feels comfortable operating safely."
+          ]
+        },
+        med: {
+          intent: "begin gently organizing and aligning the external AI tools your team currently uses with your security goals",
+          bullets: [
+            "Take a quick inventory of the third-party AI tools your team might already be experimenting with.",
+            "Whenever possible, encourage a shift toward established, organization-managed accounts rather than individual consumer subscriptions.",
+            "Do a light review of your primary vendors to see if they publicly promise not to train their AI on your data."
+          ]
+        },
+        high: {
+          intent: "elevate your firm security foundation into a repeatable, proactive habit across your team",
+          bullets: [
+            "Set aside a few minutes in a leadership meeting to run a relaxed 'what-if' scenario discussing how your team would handle an accidental data leak.",
+            "Start naturally incorporating a standard privacy question whenever your team evaluates new software.",
+            "Define a clear, friendly process for staff to recommend and request safe approval for interesting new AI tools they discover."
+          ]
+        }
+      },
+      "Data Readiness": {
+        low: {
+          intent: "create a shared, clear understanding regarding where your most important information currently lives",
+          bullets: [
+            "Schedule a collaborative working session to map out your organization's top three to five most important data sources.",
+            "For each source, clearly identify where it primarily lives and who is essentially the 'go-to' person for it.",
+            "Start a simple shared document summarizing these sources so your entire team knows exactly where to look."
+          ]
+        },
+        med: {
+          intent: "help your team gradually standardize the most impactful data you manage daily",
+          bullets: [
+            "Identify just one highly valuable dataset (such as a core donor list or program outcomes) that occasionally causes headaches to manage.",
+            "Protect a few hours for a small team to gently scrub, organize, and format that specific list to make it noticeably uniform.",
+            "Experience the difference by asking a secure AI tool a complex question about that newly cleaned data—the value of standardizing it will be immediately clear."
+          ]
+        },
+        high: {
+          intent: "turn your fantastic data habits into a lasting organizational strength",
+          bullets: [
+            "Since your data practices are currently healthy, you have the freedom to dedicate more focus to an area that scored a bit lower!",
+            "Moving forward, jot down some simple intake instructions so that new staff naturally understand how to keep data clean as it enters your system.",
+            "Look for creative ways to connect your existing tools directly so data flows naturally without requiring manual copy-and-pasting."
+          ]
+        }
+      },
+      "Leadership and Cultural Readiness": {
+        low: {
+          intent: "openly invite the positive topic of AI into your team's broader strategic conversations",
+          bullets: [
+            "Carve out 10–15 minutes at your next leadership or board meeting to openly discuss just one area where an AI tool might realistically save the team some time.",
+            "Encourage leadership to gently signal to the broader team that safe curiosity and technological exploration are highly welcome.",
+            "Pick one small operational task that feels overly manual and ask the team, \"Could an AI tool help us experiment with this?\""
+          ]
+        },
+        med: {
+          intent: "continue building strong momentum by having leadership model the behavior for the team",
+          bullets: [
+            "Encourage your executive director or a board member to share a small, practical way they successfully used an AI tool this month.",
+            "Celebrate small AI 'wins' transparently; when leaders naturally show they are learning alongside the team, it builds tremendous cultural permission.",
+            "Consider establishing a light framework where staff feel completely safe setting aside 30 minutes a week just to enthusiastically explore."
+          ]
+        },
+        high: {
+          intent: "translate your excellent cultural buy-in into permanent, supportive environments for your staff",
+          bullets: [
+            "Try gathering the team's best AI insights into a living, shared 'best-practices' document that everyone can easily reference.",
+            "Begin creatively linking your larger strategic organizational goals with specific technological experiments to see what scales best.",
+            "Consider setting aside a small, dedicated training budget to officially support staff who want to learn more advanced tool usage."
+          ]
+        }
+      },
+      "Training and Personnel Readiness": {
+        low: {
+          intent: "encourage organic, grassroots learning by protecting a little bit of time for safe curiosity",
+          bullets: [
+            "Identify one or two team members who seem naturally curious about new digital tools, and offer them slightly protected time to explore a specific workflow.",
+            "Invite them to casually share whatever they discover (even if it didn't work perfectly) at a future team check-in.",
+            "Focus completely on practical, real-world tasks rather than feeling the need to understand broad, complex technological theories."
+          ]
+        },
+        med: {
+          intent: "nurture the great momentum you have by making knowledge-sharing a regular, relaxed habit",
+          bullets: [
+            "Add a quick 5-minute recurring agenda item to regular team meetings to informally share 'What's working and what's not' with new tools.",
+            "Consider arranging an informal \"lunch and learn\" where one staff member walks the rest of the team through a successful AI prompt they use.",
+            "Start a dedicated Slack, Teams, or email thread specifically for staff to drop interesting tips or ask questions in a highly low-pressure way."
+          ]
+        },
+        high: {
+          intent: "help your highly capable team transition toward standardized, shared organizational workflows",
+          bullets: [
+            "Begin collaboratively building a central 'Prompt Library' where the absolute best instructions for common tasks (like drafting newsletters) are stored for anyone to easily use.",
+            "Work together to build automated workflow templates so that your staff aren't reinventing the wheel every time a common request arises.",
+            "Ensure that these shared practices naturally prioritize consistency, helping everyone produce fantastic work regardless of their individual tech comfort level."
+          ]
+        }
+      },
+      "Budget Readiness": {
+        low: {
+          intent: "help your organization view digital tools as a lasting investment in staff time rather than just a software expense",
+          bullets: [
+            "Consider proposing a very small, risk-free experimental budget (e.g., a few hundred dollars) for next year purely to pilot promising tools.",
+            "When evaluating software costs collaboratively, try reframing the conversation around the potential hours saved per week rather than just the monthly subscription fee.",
+            "Focus any early spending strictly on accessible tools that very clearly address your team's most frustrating or time-consuming manual tasks."
+          ]
+        },
+        med: {
+          intent: "ensure your technology budget is holistic and explicitly supports the human beings using the tools",
+          bullets: [
+            "When responsibly planning next year's budget, try to bundle the cost of the software itself with a modest allocation explicitly for team training.",
+            "Remember that most non-profits stumble not because the software is bad, but because folks understandably weren't given the focused, funded time to learn how to confidently use it.",
+            "Continue migrating scattered individual software expenses into a more strategic organizational package to save money organically."
+          ]
+        },
+        high: {
+          intent: "sustain your mature budgeting approach to ensure your team never falls behind the curve",
+          bullets: [
+            "Periodically review your enterprise licensing to ensure you're easily getting the very best security and collaboration features available for your size.",
+            "Continue to formally recognize team upskilling and training as a highly legitimate, necessary part of your operational budget.",
+            "For more complex implementations, remember it's perfectly fine to intelligently budget for trusted external partners who can help you thoughtfully set things up correctly the first time."
+          ]
+        }
+      },
+      "Strategic Alignment": {
+        low: {
+          intent: "help your team draw a direct, practical line between your core mission and where technology could genuinely help",
+          bullets: [
+            "Before your next strategic review, simply map out your top three organizational goals on a whiteboard with the team.",
+            "Right next to them, collaboratively list the most frustrating manual processes that currently drain your staff's time while trying to achieve those specific goals.",
+            "That intersection is usually the perfect, most natural place to start comfortably experimenting with AI as a solution."
+          ]
+        },
+        med: {
+          intent: "narrow your focus to a single, high-impact pilot that cleanly supports your primary mission",
+          bullets: [
+            "Identify one specific, highly time-consuming workflow that directly supports your organization's most important strategic goal.",
+            "Invite a staff member to gently pilot an AI solution for that exact workflow over the next month to see if it genuinely makes their life easier.",
+            "Keep the scope small and measurable so that the team can clearly see how helpful it could be without feeling overwhelmed."
+          ]
+        },
+        high: {
+          intent: "seamlessly weave technology directly into the living fabric of your organization's strategic DNA",
+          bullets: [
+            "Since your strategic alignment is incredibly strong, try assigning an enthusiastic project owner to guide each of your ongoing technological experiments.",
+            "Consider establishing gentle 90-day check-ins specifically to collaboratively review how well your current tools are advancing the core mission.",
+            "Continue ensuring that your overarching technology roadmap is delightfully well-documented so that institutional knowledge remains intact, even as your wonderful staff inevitably changes."
+          ]
+        }
+      }
+    };
+
+    function App() {
+      const [screen, setScreen] = useState('welcome');
+      const [submitterName, setSubmitterName] = useState('');
+      const [submitterEmail, setSubmitterEmail] = useState('');
+      const [orgName, setOrgName] = useState('');
+      const [answers, setAnswers] = useState(Array(24).fill([])); 
+      const [currentLeverIdx, setCurrentLeverIdx] = useState(0);
+      const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
+
+      const handleStart = (e) => {
+        e.preventDefault();
+        setScreen('assessment');
+        setCurrentLeverIdx(0);
+        setCurrentQuestionIdx(0);
+      };
+
+      const handleRestart = () => {
+        setScreen('welcome');
+        setAnswers(Array(24).fill([]));
+        setOrgName('');
+        setSubmitterName('');
+        setSubmitterEmail('');
+      };
+
+      const handleFinish = () => {
+        setScreen('results');
+      };
+
+      return (
+        <div className="w-full min-h-screen bg-white">
+          <div className="max-w-3xl mx-auto px-4 py-8 md:py-16">
+            {screen === 'welcome' && (
+              <WelcomeScreen 
+                orgName={orgName} 
+                setOrgName={setOrgName} 
+                submitterName={submitterName}
+                setSubmitterName={setSubmitterName}
+                submitterEmail={submitterEmail}
+                setSubmitterEmail={setSubmitterEmail}
+                onStart={handleStart} 
+              />
+            )}
+            {screen === 'assessment' && (
+              <AssessmentScreen
+                levers={LEVERS}
+                currentLeverIdx={currentLeverIdx}
+                setCurrentLeverIdx={setCurrentLeverIdx}
+                currentQuestionIdx={currentQuestionIdx}
+                setCurrentQuestionIdx={setCurrentQuestionIdx}
+                answers={answers}
+                setAnswers={setAnswers}
+                onFinish={handleFinish}
+              />
+            )}
+            {screen === 'results' && (
+              <ResultsScreen 
+                submitterName={submitterName}
+                submitterEmail={submitterEmail}
+                orgName={orgName}
+                answers={answers}
+                levers={LEVERS}
+                onRestart={handleRestart}
+              />
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    function WelcomeScreen({ orgName, setOrgName, submitterName, setSubmitterName, submitterEmail, setSubmitterEmail, onStart }) {
+      return (
+        <div className="space-y-8 animate-fade-in no-print">
+          <div className="space-y-4">
+            <h1 className="text-3xl md:text-4xl font-bold text-gray-900">Organizational AI Readiness Scorecard</h1>
+            <p className="text-lg text-gray-600 leading-relaxed">
+              Assess where your organization stands across six key dimensions. There are no right or wrong answers, just honest reflections that help produce the most useful insights for your team! Takes about 10 minutes.
+            </p>
+          </div>
+          
+          <form onSubmit={onStart} className="space-y-6 bg-gray-50 p-6 rounded-xl border border-gray-200">
+            <h3 className="font-semibold text-gray-900 mb-2">Tell us about yourself to begin:</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label htmlFor="submitterName" className="block text-sm font-medium text-gray-700">Full Name *</label>
+                <input
+                  id="submitterName"
+                  type="text"
+                  required
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#114232] focus:border-[#114232] transition-colors"
+                  value={submitterName}
+                  onChange={(e) => setSubmitterName(e.target.value)}
+                  placeholder="Jane Doe"
+                />
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="submitterEmail" className="block text-sm font-medium text-gray-700">Email Address *</label>
+                <input
+                  id="submitterEmail"
+                  type="email"
+                  required
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#114232] focus:border-[#114232] transition-colors"
+                  value={submitterEmail}
+                  onChange={(e) => setSubmitterEmail(e.target.value)}
+                  placeholder="jane@organization.org"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="orgName" className="block text-sm font-medium text-gray-700">
+                Organization Name *
+              </label>
+              <input
+                id="orgName"
+                type="text"
+                required
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#6366F1] focus:border-[#6366F1] transition-colors"
+                value={orgName}
+                onChange={(e) => setOrgName(e.target.value)}
+                placeholder="The Impact Initiative"
+              />
+            </div>
+            <div className="pt-2">
+              <button
+                type="submit"
+                className="w-full sm:w-auto px-8 py-3 bg-[#114232] hover:bg-[#0a291f] text-white font-medium rounded-lg transition-colors focus:ring-4 focus:ring-gray-200"
+              >
+                Begin assessment
+              </button>
+            </div>
+          </form>
+        </div>
+      );
+    }
+
+    function AssessmentScreen({ levers, currentLeverIdx, setCurrentLeverIdx, currentQuestionIdx, setCurrentQuestionIdx, answers, setAnswers, onFinish }) {
+      const currentLever = levers[currentLeverIdx];
+      const currentQuestion = currentLever.questions[currentQuestionIdx];
+      const absoluteQuestionIdx = currentLeverIdx * 4 + currentQuestionIdx;
+      const isMulti = currentQuestion.type === 'multi';
+      const [error, setError] = useState(false);
+      
+      const containerRef = useRef(null);
+
+      useEffect(() => {
+        if (containerRef.current) {
+          containerRef.current.focus();
+        }
+      }, [absoluteQuestionIdx]);
+
+      const handleToggle = (value) => {
+        if (!isMulti) {
+          const newAnswers = [...answers];
+          newAnswers[absoluteQuestionIdx] = [value];
+          setAnswers(newAnswers);
+          setError(false);
+          return;
+        }
+
+        const currentSelections = answers[absoluteQuestionIdx];
+        let newSelections;
+        if (currentSelections.includes(value)) {
+          newSelections = currentSelections.filter(v => v !== value);
+        } else {
+          newSelections = [...currentSelections, value];
+        }
+        
+        const newAnswers = [...answers];
+        newAnswers[absoluteQuestionIdx] = newSelections;
+        setAnswers(newAnswers);
+        setError(false);
+      };
+
+      const handleNext = () => {
+        if (answers[absoluteQuestionIdx].length === 0) {
+          setError(true);
+          return;
+        }
+
+        if (currentQuestionIdx < 3) {
+          setCurrentQuestionIdx(currentQuestionIdx + 1);
+        } else if (currentLeverIdx < levers.length - 1) {
+          setCurrentLeverIdx(currentLeverIdx + 1);
+          setCurrentQuestionIdx(0);
+        } else {
+          onFinish();
+        }
+      };
+
+      const handleBack = () => {
+        setError(false);
+        if (currentQuestionIdx > 0) {
+          setCurrentQuestionIdx(currentQuestionIdx - 1);
+        } else if (currentLeverIdx > 0) {
+          setCurrentLeverIdx(currentLeverIdx - 1);
+          setCurrentQuestionIdx(3);
+        }
+      };
+
+      const handleKeyDown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleNext();
+        } else if (e.key >= '1' && e.key <= '4') {
+          handleToggle(parseInt(e.key));
+        }
+      };
+
+      const progressPercent = ((absoluteQuestionIdx) / 24) * 100;
+
+      return (
+        <div 
+          className="space-y-8 outline-none no-print" 
+          onKeyDown={handleKeyDown} 
+          tabIndex={0} 
+          ref={containerRef}
+        >
+          <div className="space-y-2">
+            <div className="flex justify-between text-sm font-medium text-gray-500">
+              <span>Lever {currentLeverIdx + 1} of 6 — {currentLever.name}</span>
+              <span>Question {currentQuestionIdx + 1} of 4</span>
+            </div>
+            <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+              <div 
+                className="bg-[#114232] h-2 rounded-full transition-all duration-300 ease-out" 
+                style={{ width: `${progressPercent}%` }}
+              ></div>
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            {currentQuestionIdx === 0 && (
+              <div className="space-y-2 mb-8 pb-6 border-b border-gray-100">
+                <h2 className="text-2xl font-bold text-gray-900">{currentLever.name}</h2>
+                <p className="text-gray-600 italic">"{currentLever.subheading}"</p>
+              </div>
+            )}
+
+            <div className="space-y-4">
+              <h3 className="text-lg font-medium text-gray-900">{currentQuestion.text}</h3>
+              <p className="text-sm text-gray-500">
+                {isMulti 
+                  ? "Select all structural realities that apply to your organization."
+                  : "Select the single option that best describes your organization."}
+              </p>
+              {error && (
+                <p className="text-red-500 text-sm font-medium">
+                  Please select {isMulti ? 'at least one option' : 'an option'} to continue.
+                </p>
+              )}
+              <div className="space-y-3 mt-4">
+                {currentQuestion.options.map((optionText, idx) => {
+                  const scoreValue = idx + 1; // A=1, B=2, C=3, D=4
+                  const isSelected = answers[absoluteQuestionIdx].includes(scoreValue);
+                  return (
+                    <label 
+                      key={idx} 
+                      className={`checkbox-label ${isSelected ? 'selected' : ''}`}
+                    >
+                      <input
+                        type={isMulti ? "checkbox" : "radio"}
+                        name={`question-${absoluteQuestionIdx}`}
+                        value={scoreValue}
+                        checked={isSelected}
+                        onChange={() => handleToggle(scoreValue)}
+                        className={isMulti ? "checkbox-input" : "radio-input"}
+                      />
+                      <span className="text-gray-700">{optionText}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between pt-6 border-t border-gray-100">
+            <button
+              onClick={handleBack}
+              disabled={absoluteQuestionIdx === 0}
+              className={`px-6 py-2.5 rounded-lg font-medium transition-colors ${
+                absoluteQuestionIdx === 0 
+                  ? 'text-gray-300 cursor-not-allowed' 
+                  : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              Back
+            </button>
+            <button
+              onClick={handleNext}
+              className="px-6 py-2.5 bg-[#114232] hover:bg-[#0a291f] text-white font-medium rounded-lg transition-colors focus:ring-4 focus:ring-gray-200 flex items-center"
+            >
+              Next
+              <svg className="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7"></path></svg>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    function ResultsScreen({ submitterName, submitterEmail, orgName, answers, levers, onRestart }) {
+      const leverScores = levers.map((lever, leverIdx) => {
+        const startIdx = leverIdx * 4;
+        const leverAnswers = answers.slice(startIdx, startIdx + 4);
+        
+        let sumOfAverages = 0;
+        leverAnswers.forEach(selectedOptions => {
+          if (selectedOptions.length > 0) {
+            const avgForQuestion = selectedOptions.reduce((sum, val) => sum + val, 0) / selectedOptions.length;
+            sumOfAverages += avgForQuestion;
+          }
+        });
+        
+        const avgScore = sumOfAverages / 4;
+        const displayScore = Number((avgScore * 1.25).toFixed(1)); 
+        return {
+          ...lever,
+          score: displayScore
+        };
+      });
+
+      const overallAvg = leverScores.reduce((acc, curr) => acc + curr.score, 0) / 6;
+      const overallScore = Number(overallAvg.toFixed(1));
+
+      const sortedByGap = [...leverScores].sort((a, b) => {
+        if (a.score !== b.score) return a.score - b.score;
+        return a.priorityLow - b.priorityLow;
+      });
+      const lowestLever = sortedByGap[0];
+
+      const sortedByStrength = [...leverScores].sort((a, b) => {
+        if (a.score !== b.score) return b.score - a.score;
+        return a.priorityHigh - b.priorityHigh;
+      });
+      const highestLever = sortedByStrength[0];
+
+      const getOverallLabel = (score) => {
+        if (score <= 2.0) return "Critical gaps to address";
+        if (score <= 3.0) return "Early stage — building the foundation";
+        if (score <= 3.9) return "Progressing — clear opportunities ahead";
+        if (score <= 4.5) return "Strong foundation";
+        return "AI-ready";
+      };
+
+      const getColorClass = (score) => {
+        if (score <= 2.0) return "text-red-500 bg-red-50 border-red-100";
+        if (score <= 3.0) return "text-amber-500 bg-amber-50 border-amber-100";
+        if (score <= 4.0) return "text-green-500 bg-green-50 border-green-100";
+        return "text-[#114232] bg-[#e7edea] border-[#114232]/20";
+      };
+
+      const getBarColor = (score) => {
+        if (score <= 2.0) return "#EF4444";
+        if (score <= 3.0) return "#F59E0B";
+        if (score <= 4.0) return "#10B981";
+        return "#114232";
+      };
+
+      const getActionLevel = (score) => {
+        if (score <= 2.5) return "low";
+        if (score <= 3.5) return "med";
+        return "high";
+      };
+
+      const actionLevel = getActionLevel(lowestLever.score);
+      const actionData = ACTION_TEXTS[lowestLever.name][actionLevel];
+      
+      const [actionOwner, setActionOwner] = useState("");
+
+      // Background Lead Generation Ping
+      useEffect(() => {
+        // Create the tailored follow-up email draft specifically for the consultant 
+        const followUpDraft = `Hi ${submitterName.split(' ')[0]},\n\nThanks for taking the time to run ${orgName} through our AI Readiness Scorecard. It's great to see your strong foundation in ${highestLever.name}!\n\nI noticed that ${lowestLever.name} popped up as a key focus area for your next 90 days. Since this is exactly where The Stabers Group helps organizations get unstuck, I'd love to share a few practical strategies we've seen work well for teams in your shoes.\n\nAre you open to a quick 15-minute call sometime next week?\n\nBest,\nAlec`;
+
+        // POST strictly to FormSubmit as a background AJAX call
+        fetch("https://formsubmit.co/ajax/peiffer26@gmail.com", {
+            method: "POST",
+            headers: { 
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+                _subject: `New AI Scorecard Lead: ${orgName}`,
+                _replyto: submitterEmail,
+                Submitter_Name: submitterName,
+                Submitter_Email: submitterEmail,
+                Organization: orgName,
+                Completion_Time: new Date().toLocaleString(),
+                Overall_Score: `${overallScore.toFixed(1)}/5 (${getOverallLabel(overallScore)})`,
+                Biggest_Gap: `${lowestLever.name} (${lowestLever.score.toFixed(1)}/5)`,
+                Biggest_Strength: `${highestLever.name} (${highestLever.score.toFixed(1)}/5)`,
+                Recommended_Follow_Up_Email_Draft: followUpDraft
+            })
+        }).then(res => {
+            if (!res.ok) throw new Error("Network response was not ok. Status: " + res.status);
+            return res.json();
+        })
+          .then(data => console.log("Success: Results logged centrally."))
+          .catch(err => {
+              console.error("Lead Gen Error:", err);
+              alert("Notice: Email delivery failed. Since you are opening this file locally directly from your Mac, your web browser is blocking the background email ping due to strict security protocols (CORS). This is normal! Once you embed this code onto an actual website server, the emails will send perfectly in the background.");
+          });
+      }, []); // Empty dependency array ensures it strictly fires once on load
+
+      const handlePrint = () => {
+        window.print();
+      };
+
+      return (
+        <div className="space-y-10 animate-fade-in">
+          <div className="text-center space-y-2">
+            <h1 className="text-3xl font-bold text-gray-900">
+              {orgName ? `${orgName} — AI Readiness Profile` : "Your AI Readiness Profile"}
+            </h1>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className={`p-6 rounded-xl border page-break shadow-sm ${getColorClass(overallScore)}`}>
+              <h3 className="text-sm font-semibold uppercase tracking-wider opacity-80 mb-2">Overall Score</h3>
+              <div className="text-4xl font-bold mb-1">{overallScore.toFixed(1)} <span className="text-xl opacity-60 font-medium">/ 5</span></div>
+              <p className="font-medium mt-2">{getOverallLabel(overallScore)}</p>
+            </div>
+            <div className="p-6 rounded-xl border border-gray-200 bg-white shadow-sm page-break print-exact">
+              <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2">Biggest Strength</h3>
+              <div className="text-2xl font-bold text-gray-900 leading-tight mb-2">{highestLever.name}</div>
+              <div className="text-lg font-medium text-gray-600">Score: {highestLever.score.toFixed(1)}</div>
+            </div>
+            <div className="p-6 rounded-xl border border-gray-200 bg-white shadow-sm page-break print-exact">
+              <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2">Biggest Gap</h3>
+              <div className="text-2xl font-bold text-gray-900 leading-tight mb-2">{lowestLever.name}</div>
+              <div className="text-lg font-medium text-gray-600">Score: {lowestLever.score.toFixed(1)}</div>
+            </div>
+          </div>
+
+          <div className="p-8 rounded-xl border border-gray-200 bg-white shadow-sm page-break print-exact">
+            <h2 className="text-xl font-bold text-gray-900 mb-6">Lever Scores</h2>
+            <div className="space-y-5">
+              {leverScores.map(lever => {
+                const widthPercent = (lever.score / 5) * 100;
+                return (
+                  <div key={lever.id} className="flex flex-col sm:flex-row sm:items-center">
+                    <div className="sm:w-1/3 mb-1 sm:mb-0 font-medium text-gray-700 pr-4">{lever.name}</div>
+                    <div className="sm:w-2/3 flex items-center">
+                      <div className="flex-grow bg-gray-100 rounded-full h-8 overflow-hidden relative border border-gray-200">
+                        <div 
+                          className="h-full rounded-full print-exact"
+                          style={{ 
+                            width: `${widthPercent}%`, 
+                            backgroundColor: getBarColor(lever.score),
+                            WebkitPrintColorAdjust: 'exact',
+                            printColorAdjust: 'exact'
+                          }}
+                        ></div>
+                      </div>
+                      <div className="w-12 text-right font-bold text-gray-700 ml-3">{lever.score.toFixed(1)}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="p-8 rounded-xl bg-gray-50 border border-gray-200 page-break print-exact shadow-sm">
+            <div className="inline-block px-3 py-1 bg-[#e7edea] text-[#114232] font-semibold text-sm rounded-full mb-4">
+              Your 90-day focus area: {lowestLever.name}
+            </div>
+            
+            <p className="text-gray-800 text-lg leading-relaxed mb-5">
+              Suggestions like these are often helpful for organizations navigating this stage. Your primary intent over the next 90 days should be to <strong>{actionData.intent}</strong>. Ultimately, you know best how to pursue and sequence these objectives within your team's specific culture:
+            </p>
+            
+            <ul className="list-disc list-outside pl-6 space-y-3 text-gray-700 text-lg mb-8">
+              {actionData.bullets.map((bullet, idx) => (
+                <li key={idx} className="pl-1 text-gray-700">{bullet}</li>
+              ))}
+            </ul>
+            
+            <p className="text-gray-500 italic text-[15px] mb-8 pb-6 border-b border-gray-200">
+              Note: The Stabers Group is available to assist your organization with this type of strategic planning if you'd like expert support translating these insights into action.
+            </p>
+            
+            <div className="pt-2">
+              <label htmlFor="actionOwner" className="block text-sm font-semibold text-gray-900 mb-2">
+                Who at your organization might champion this?
+              </label>
+              <input
+                id="actionOwner"
+                type="text"
+                className="w-full sm:w-1/2 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#114232] focus:border-[#114232] bg-white print:border-none print:px-0 print:border-b print:rounded-none"
+                placeholder="Name or role"
+                value={actionOwner}
+                onChange={(e) => setActionOwner(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-6 no-print">
+            <button
+              onClick={handlePrint}
+              className="w-full sm:w-auto px-8 py-3 bg-[#114232] hover:bg-[#0a291f] text-white font-medium rounded-lg transition-colors flex items-center justify-center"
+            >
+              <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+              Print my results
+            </button>
+            <button
+              onClick={onRestart}
+              className="w-full sm:w-auto px-8 py-3 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-medium rounded-lg transition-colors"
+            >
+              Retake assessment
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
